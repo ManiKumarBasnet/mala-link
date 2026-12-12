@@ -53,6 +53,17 @@ nav button.on{color:#1c1917;background:var(--gold);border-color:var(--gold)}
 .hist{display:flex;flex-direction:column;gap:6px;font-size:14px}
 .hist div{display:flex;justify-content:space-between;color:var(--mute)}
 .hist b{color:var(--text);font-weight:600}
+/* praying now chips, live line, banner */
+.chips{display:flex;gap:10px;overflow-x:auto;padding-bottom:2px}
+.chip{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:72px;font-size:13px;color:var(--mute)}
+.chip .av{width:58px;height:58px;font-size:22px;border:3px solid var(--line)}
+.chip.on{color:var(--text);font-weight:700}
+.chip.on .av{border-color:var(--gold);box-shadow:0 0 14px rgba(245,185,66,.35)}
+.chip.add .av{border-style:dashed;color:var(--mute);font-weight:300}
+.live{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-size:15px;width:100%}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:pulse 1.4s infinite}
+.live.warn{border-color:var(--gold);color:var(--gold)}
+.banner{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:12px;border-radius:14px;background:#2a2219;border:1px solid var(--gold);font-size:14px}
 /* people tab */
 .faces{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
 .face{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 8px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
@@ -100,32 +111,36 @@ label.chk input{width:22px;height:22px}
 <!-- ===== Counter tab ===== -->
 <section id="tCounter" class="list" style="gap:14px">
 
+  <div class="card">
+    <div class="lbl"><span>🙏 Praying now</span></div>
+    <div class="chips" id="chips"></div>
+  </div>
+
   <div id="cOff" class="list" style="gap:14px">
-    <button class="find" id="btnFind"><span>📿</span>Find counter</button>
-    <p class="note" style="text-align:center">Turn on Bluetooth and Location, then tap.<br>You will see every counter nearby by its name.</p>
-    <div class="card hidden" id="knownCard"><div class="lbl">Counters used on this phone</div><div class="list" id="knownList"></div></div>
+    <button class="find" id="btnFind"><span>📿</span>Connect counter</button>
+    <p class="note" style="text-align:center">Bluetooth and Location on, then tap.<br>Pick your counter by its name.</p>
   </div>
 
   <div id="cOn" class="list hidden" style="gap:14px">
     <div class="card ctr">
       <span class="icon">📿</span>
-      <span class="sp"><b id="cName">XIAO Counter</b><span class="note" id="cId"></span></span>
+      <span class="sp"><b id="cName">XIAO Counter</b><span class="note" id="cOwner"></span></span>
       <span class="dot"></span>
     </div>
 
     <div id="cNew" class="list hidden">
-      <div class="card"><h2>New counter</h2><p class="note" style="margin-top:6px"><b id="cNewCount">0</b> counts are kept safely inside it. Give it a name and a password once, then anyone can save its counts to the right person.</p></div>
-      <button class="btn gold" id="btnSetup">Set up this counter</button>
+      <div class="card"><h2>New counter</h2><p class="note" style="margin-top:6px" id="cNewText"></p></div>
+      <button class="btn gold" id="btnSetup">Make it mine</button>
     </div>
 
-    <div id="cReady" class="list hidden" style="gap:14px">
+    <div id="cReady" class="list hidden" style="gap:12px">
+      <div class="banner hidden" id="offBanner"></div>
       <div class="ring">
         <svg viewBox="0 0 300 300" id="beads"></svg>
-        <div class="center"><div class="n" id="waiting">0</div><small>counts waiting to be saved</small></div>
+        <div class="center"><span class="av" id="ringAv" style="width:40px;height:40px;margin-bottom:6px"></span><div class="n" id="today">0</div><small id="ringSub">today</small></div>
       </div>
-      <button class="btn gold" id="btnSave" disabled>Save counts</button>
-      <div class="card"><div class="lbl"><span>Saved from this counter</span><span id="cTotal"></span></div><div class="hist" id="hist"></div></div>
-      <div class="row"><button class="btn" id="btnCSettings">⚙ Counter settings</button><button class="btn" id="btnDisc">Disconnect</button></div>
+      <button class="live" id="liveLine"></button>
+      <div class="row"><button class="btn hidden" id="btnCSettings">⚙ Counter settings</button><button class="btn" id="btnDisc">Disconnect</button></div>
     </div>
   </div>
 </section>
@@ -299,7 +314,7 @@ function setAddMode(m) {
 }
 $('tabNew').onclick = () => setAddMode('new');
 $('tabOld').onclick = () => setAddMode('old');
-$('btnAddBack').onclick = () => go('tPeople');
+$('btnAddBack').onclick = () => go(device?.gatt.connected ? 'tCounter' : 'tPeople');
 $('photoPick').onclick = () => { photoFor = 'add'; $('photoFile').click(); };
 $('photoFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
@@ -317,7 +332,7 @@ $('btnAddGo').onclick = async () => {
     const p = {id: r.user.id, name: r.user.name, photo: r.user.photo, token: r.token, total: r.user.total};
     profiles = profiles.filter(x => x.id !== p.id).concat(p); saveProfiles();
     toast(`${p.name} added to this phone`);
-    if (pendingSave) { pendingSave = false; go('tCounter'); openSave(); } else openPerson(p);
+    activeId = p.id; store.set('active', p.id); go('tCounter'); drawCounter();
   } catch (e) { $('addErr').textContent = e.message; }
 };
 function shrinkPhoto(file) {
@@ -334,7 +349,17 @@ function shrinkPhoto(file) {
 }
 
 // ---------- Counter (Bluetooth) ----------
-let device = null, ch = null, info = null, lifetime = 0, server = null, wantOn = false, pendingSave = false;
+// Who is praying is chosen once on this phone ("Praying now"). While the counter is connected,
+// every press shows at once and is saved to that person every few seconds (live).
+// Counts made earlier with no phone go to the counter's owner after a short countdown (Change = pick someone else).
+// Only the owner sees the counter settings; others need the counter password once per phone.
+let device = null, ch = null, info = null, lifetime = 0, server = null, wantOn = false;
+let connectLife = 0, offlineDone = true, saving = false, lastSave = 0, offTimer = null;
+let activeId = store.get('active', null);
+const active = () => profiles.find(p => p.id === activeId) || null;
+const isOwner = p => !!(p && server?.owner && p.id === server.owner.id);
+const allowed = p => !!p && (isOwner(p) || !!pins[info?.id]);
+
 const NS = 'http://www.w3.org/2000/svg', beadEls = [];
 (() => {
   for (let i = 0; i < 108; i++) {
@@ -345,34 +370,53 @@ const NS = 'http://www.w3.org/2000/svg', beadEls = [];
   const g = document.createElementNS(NS, 'circle');
   g.setAttribute('cx', 150); g.setAttribute('cy', 6); g.setAttribute('r', 8); g.setAttribute('fill', '#ea7a2c'); $('beads').appendChild(g);
 })();
-const short = id => (id || '').slice(-4);
 
-function renderKnown() {
-  const ids = Object.keys(known);
-  $('knownCard').classList.toggle('hidden', !ids.length);
-  $('knownList').innerHTML = ids.map(i => `<div class="item"><span>📿</span><b class="sp">${esc(known[i])}</b><span class="note">${short(i)}</span></div>`).join('');
+// "Praying now" photo chips
+function drawChips() {
+  if (!active() && profiles.length) { activeId = (profiles.find(p => isOwner(p)) || profiles[0]).id; store.set('active', activeId); }
+  $('chips').innerHTML = profiles.map(p => `<button class="chip${p.id === activeId ? ' on' : ''}" data-id="${p.id}"><span class="av">${avatar(p.photo, p.name)}</span><span>${esc(p.name)}</span></button>`).join('') +
+    `<button class="chip add" id="chipAdd"><span class="av">+</span><span>${profiles.length ? 'Add' : 'Add me'}</span></button>`;
+  $('chips').querySelectorAll('[data-id]').forEach(b => b.onclick = () => pickActive(b.dataset.id));
+  $('chipAdd').onclick = () => openAdd();
+}
+function pickActive(id) {
+  activeId = id; store.set('active', id); drawCounter();
+  const p = active();
+  if (device?.gatt.connected && server?.known && !allowed(p)) askPin(p);
+  else if (device?.gatt.connected) liveSave();
 }
 
 function drawCounter(bump) {
+  drawChips();
   const on = !!(device?.gatt.connected && info);
   $('cOff').classList.toggle('hidden', on); $('cOn').classList.toggle('hidden', !on);
-  if (!on) { renderKnown(); return; }
-  $('cName').textContent = info.name || 'XIAO Counter';
-  $('cId').textContent = `ID ${short(info.id)}`;
-  const setUp = !!(info.owner && server?.known);
+  if (!on) return;
+  const p = active(), setUp = !!(info.owner && server?.known);
+  $('cName').textContent = `${info.name || 'XIAO Counter'} · ${(info.id || '').slice(-4)}`;
+  $('cOwner').textContent = setUp ? `Owner: ${server.owner?.name || '—'}` : 'No owner yet';
   $('cNew').classList.toggle('hidden', setUp); $('cReady').classList.toggle('hidden', !setUp);
-  $('cNewCount').textContent = (lifetime - (server?.synced || 0)).toLocaleString();
-  if (!setUp) return;
-  const w = Math.max(0, lifetime - server.synced), pos = w % 108;
-  $('waiting').textContent = w.toLocaleString();
-  beadEls.forEach((c, i) => { c.setAttribute('fill', (w >= 108 || i < pos) ? '#f5b942' : '#2f2a26'); c.setAttribute('r', i === pos - 1 ? 5.5 : 3.3); });
-  $('btnSave').disabled = !w;
-  $('btnSave').textContent = w ? `Save ${w.toLocaleString()} counts →` : 'All counts saved ✓';
-  $('cTotal').textContent = (server.total || 0).toLocaleString();
-  $('hist').innerHTML = (server.history || []).slice(0, 4).map(h =>
-    `<div><span><b>+${h.delta}</b> to ${esc(h.to)}${h.by && h.by !== h.to ? ` <small>(by ${esc(h.by)})</small>` : ''}</span><span>${new Date(h.at).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span></div>`).join('') || '<div>Nothing saved yet</div>';
-  if (bump) { const n = $('waiting'); n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); }
+  if (!setUp) {
+    $('cNewText').textContent = p ? `${(lifetime - (server?.synced || 0)).toLocaleString()} counts are kept inside it. Tap below to make ${p.name} the owner.` : 'Add yourself first (Praying now → Add me).';
+    $('btnSetup').disabled = !p; $('btnSetup').textContent = p ? `Make it ${p.name}'s counter` : 'Make it mine';
+    return;
+  }
+  const pending = Math.max(0, lifetime - Math.max(server.synced, offlineDone ? 0 : connectLife));
+  const ok = allowed(p);
+  const today = p ? ((p.days || {})[dayKey()] || 0) + (ok ? pending : 0) : 0;
+  const total = p ? (p.total || 0) + (ok ? pending : 0) : 0, pos = total % 108;
+  $('ringAv').innerHTML = p ? avatar(p.photo, p.name) : '?';
+  $('today').textContent = today.toLocaleString();
+  $('ringSub').textContent = p ? `today · ${p.name} · mala ${Math.floor(total / 108) + 1}` : 'pick who is praying';
+  beadEls.forEach((c, i) => { c.setAttribute('fill', i < pos ? '#f5b942' : '#2f2a26'); c.setAttribute('r', i === pos - 1 ? 5.5 : 3.3); });
+  const line = $('liveLine');
+  if (!p) { line.className = 'live warn'; line.textContent = '👆 Tap your photo above'; }
+  else if (!ok) { line.className = 'live warn'; line.textContent = `🔒 Tap here: counter password to count for ${p.name}`; }
+  else if (!navigator.onLine) { line.className = 'live warn'; line.textContent = '📴 No internet: counts stay safe in the counter'; }
+  else { line.className = 'live'; line.innerHTML = `<i></i> Live · counting for ${esc(p.name)}${pending ? ` · saving ${pending}…` : ' · all saved ✓'}`; }
+  $('btnCSettings').classList.toggle('hidden', !isOwner(p));
+  if (bump) { const n = $('today'); n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); }
 }
+$('liveLine').onclick = () => { const p = active(); if (p && !allowed(p)) askPin(p); };
 
 $('btnFind').onclick = async () => {
   if (!navigator.bluetooth) return info2('Bluetooth not available here', 'Use Chrome on an Android phone (Bluetooth and Location on), or Chrome on a computer. iPhone: use the Bluefy browser.');
@@ -392,22 +436,28 @@ async function connect() {
     for (const [k, uuid] of Object.entries(CH)) ch[k] = await svc.getCharacteristic(uuid).catch(() => null);
     if (!ch.info) throw new Error('Counter firmware is too old');
     info = JSON.parse(dec.decode(await ch.info.readValue()));
-    lifetime = info.lifetime;
-    known[info.id] = info.name; store.set('known', known);
+    lifetime = connectLife = info.lifetime;
     ch.count.addEventListener('characteristicvaluechanged', e => {
-      lifetime = e.target.value.getUint32(0, true); drawCounter(true);
-      navigator.vibrate?.(8);
+      const before = lifetime;
+      lifetime = e.target.value.getUint32(0, true);
+      if (lifetime > before) navigator.vibrate?.(lifetime % 108 === 0 ? [80, 50, 80] : 10);
+      drawCounter(true);
     });
     await ch.count.startNotifications();
     await loadServer();
-  } finally { $('btnFind').innerHTML = '<span>📿</span>Find counter'; }
+    const offline = server?.known ? connectLife - server.synced : 0;
+    offlineDone = offline <= 0;
+    if (!offlineDone) startOfflineCountdown(offline);
+    drawCounter();
+  } finally { $('btnFind').innerHTML = '<span>📿</span>Connect counter'; }
 }
 async function loadServer() {
-  try { server = await api('GET', 'counter?id=' + info.id); } catch { server = server || {known: !!info.owner, synced: 0, total: 0, history: []}; }
+  try { server = await api('GET', 'counter?id=' + info.id); } catch { server = server || {known: false, synced: 0}; }
+  for (const p of profiles) refreshProfile(p).then(() => drawCounter());
   drawCounter();
 }
 async function onLost() {
-  drawCounter();
+  clearInterval(offTimer); drawCounter();
   for (let i = 0; wantOn && i < 12; i++) {      // counter restarts after a rename; come back
     await wait(1500);
     try { await connect(); return; } catch {}
@@ -423,109 +473,152 @@ async function autoConnect() {
   } catch {}
 }
 
-// ----- first setup: name + password -----
+// counts made earlier with no phone: to the owner in 5 s, unless changed
+function startOfflineCountdown(n) {
+  let left = 5;
+  const show = () => {
+    $('offBanner').classList.remove('hidden');
+    $('offBanner').innerHTML = `<span>📦 <b>${n.toLocaleString()}</b> earlier counts → <b>${esc(server.owner?.name || 'owner')}</b> in ${left}s</span><button class="mini" id="offChange">Change</button>`;
+    $('offChange').onclick = () => { clearInterval(offTimer); pickOfflineTarget(n); };
+  };
+  show();
+  offTimer = setInterval(async () => {
+    if (--left > 0) return show();
+    clearInterval(offTimer);
+    await saveOffline({toOwner: true});
+  }, 1000);
+}
+function pickOfflineTarget(n) {
+  const list = targets(), ownerHere = list.some(t => isOwner(t.p));
+  sheet(`<h2>Whose are the ${n.toLocaleString()} earlier counts?</h2>
+    <div class="list">
+    ${ownerHere ? '' : `<button class="choice on" data-owner="1"><span class="av">${avatar(server.owner?.photo, server.owner?.name)}</span><span class="sp"><b>${esc(server.owner?.name || 'Owner')}</b><small class="note">Owner</small></span></button>`}
+    ${list.map((t, i) => `<button class="choice${isOwner(t.p) && t.kind === 'user' ? ' on' : ''}" data-i="${i}"><span class="av">${avatar(t.photo, t.name)}</span><span class="sp"><b>${esc(t.name)}</b><small class="note">${esc(t.sub)}${isOwner(t.p) && t.kind === 'user' ? ' · owner' : ''}</small></span></button>`).join('')}
+    </div><button class="btn" id="oNo">Close</button>`);
+  $('oNo').onclick = () => { closeSheet(); saveOffline({toOwner: true}); };
+  $('sheetBody').querySelectorAll('[data-owner]').forEach(b => b.onclick = () => { closeSheet(); saveOffline({toOwner: true}); });
+  $('sheetBody').querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+    const t = list[+b.dataset.i];
+    closeSheet();
+    if (isOwner(t.p) && t.kind === 'user') return saveOffline({toOwner: true});
+    if (!pins[info.id]) return askPin(t.p, () => saveOffline({t}));
+    saveOffline({t});
+  });
+}
+async function saveOffline(how) {
+  $('offBanner').classList.add('hidden');
+  try {
+    const r = await signedSave(how, connectLife);
+    if (r.delta) toast(`+${r.delta.toLocaleString()} earlier counts saved to ${r.to} 🙏`);
+  } catch (e) { toast(e.message); }
+  offlineDone = true;
+  await loadServer(); liveSave();
+}
+
+// live: save new presses to the person praying now, every 3 s
+async function liveSave() {
+  const p = active();
+  if (saving || !offlineDone || !p || !allowed(p) || !device?.gatt.connected || !server?.known || lifetime <= server.synced) return;
+  saving = true; lastSave = Date.now();
+  try {
+    const r = await signedSave({t: {p, kind: 'user'}}, lifetime);
+    server.synced = r.synced;
+    if (r.delta) { p.total = r.total; p.days = {...(p.days || {}), [dayKey()]: r.today}; saveProfiles(); }
+  } catch (e) {
+    if (e.status === 403 && /password/.test(e.message)) { delete pins[info.id]; store.set('pins', pins); }
+    if (e.status) toast(e.message);
+  } finally { saving = false; drawCounter(); }
+}
+setInterval(() => { if (Date.now() - lastSave > 3000) liveSave(); }, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) liveSave(); });
+addEventListener('online', () => { drawCounter(); liveSave(); });
+addEventListener('offline', () => drawCounter());
+
+async function signedSave(how, upTo) {
+  const c = await api('GET', 'challenge?device=' + info.id);
+  await ch.challenge.writeValue(enc.encode(c.nonce));
+  let s = {};
+  for (let i = 0; i < 12 && s.nonce !== c.nonce; i++) { await wait(120); s = JSON.parse(dec.decode(await ch.signed.readValue()) || '{}'); }
+  if (s.nonce !== c.nonce) throw new Error('Counter did not answer, try again');
+  const body = {deviceId: info.id, nonce: c.nonce, lifetime: s.lifetime, sig: s.sig, upTo, pin: pins[info.id]};
+  if (how.toOwner) return api('POST', 'save', {...body, toOwner: true}, active()?.token);
+  const t = how.t;
+  return api('POST', 'save', {...body, target: t.kind === 'group' ? {kind: 'group', id: t.id} : {kind: 'user'}}, t.p.token);
+}
+function targets() {
+  const t = [];
+  profiles.forEach(p => {
+    t.push({p, kind: 'user', name: p.name, photo: p.photo, sub: 'Personal'});
+    (p.groups || []).forEach(g => t.push({p, kind: 'group', id: g.id, name: g.name, photo: g.photo, sub: `Group · via ${p.name}`}));
+  });
+  return t;
+}
+
+// counter password, asked once per phone for anyone who is not the owner
+function askPin(p, then) {
+  sheet(`<h2>Counter password</h2><p class="note">${esc(server?.owner?.name || 'The owner')} set a password for this counter. Ask them once; this phone remembers it.</p>
+    <input id="kPin" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="password">
+    <div class="err" id="kErr"></div><button class="btn gold" id="kGo">OK</button><button class="btn" id="kNo">Not now</button>`);
+  $('kNo').onclick = () => { closeSheet(); if (then) saveOffline({toOwner: true}); };
+  $('kGo').onclick = async () => {
+    try {
+      await api('POST', 'counter/check', {deviceId: info.id, pin: $('kPin').value});
+      pins[info.id] = $('kPin').value; store.set('pins', pins);
+      closeSheet(); toast(`Counting for ${p.name}`); drawCounter();
+      if (then) await then(); else liveSave();
+    } catch (e) { $('kErr').textContent = e.message; }
+  };
+}
+
+// first setup: the person praying now becomes the owner
 $('btnSetup').onclick = () => {
-  sheet(`<h2>Set up this counter</h2>
+  const p = active(); if (!p) return;
+  sheet(`<h2>Make it ${esc(p.name)}'s counter</h2>
     <input id="sName" maxlength="18" value="${esc(info.name || 'XIAO Counter')}" placeholder="Counter name">
-    <input id="sPin" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="password">
-    <input id="sPin2" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="again">
-    <p class="note">4 to 8 digits. Anyone who saves this counter's prayers needs it.</p>
-    <div class="err" id="sErr"></div><button class="btn gold" id="sGo">Save</button><button class="btn" id="sNo">Cancel</button>`);
+    <input id="sPin" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="password (4+ digits)">
+    <input id="sPin2" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="same password again">
+    <p class="note">${esc(p.name)} counts without a password. Other people who use this counter need it once.</p>
+    <div class="err" id="sErr"></div><button class="btn gold" id="sGo">Done</button><button class="btn" id="sNo">Cancel</button>`);
   $('sNo').onclick = closeSheet;
   $('sGo').onclick = async () => {
     const pin = $('sPin').value;
     if (pin !== $('sPin2').value) return $('sErr').textContent = 'The two passwords are different';
     try {
       const secret = dec.decode(await ch.secret.readValue());
-      const r = await api('POST', 'counter/setup', {deviceId: info.id, secret, name: $('sName').value, pin});
+      const r = await api('POST', 'counter/setup', {deviceId: info.id, secret, name: $('sName').value, pin}, p.token);
       pins[info.id] = pin; store.set('pins', pins);
-      closeSheet(); toast(`"${r.name}" is ready`);
+      closeSheet(); toast(`${r.name} now belongs to ${p.name}`);
+      // counts already inside a brand-new counter go to the new owner
       await ch.claim.writeValue(enc.encode(`set|${r.name}|${r.sig}`)).catch(() => {});  // counter restarts if renamed
       await wait(800);
-      if (device.gatt.connected) { info = JSON.parse(dec.decode(await ch.info.readValue())); await loadServer(); }
+      if (device.gatt.connected) { info = JSON.parse(dec.decode(await ch.info.readValue())); await loadServer(); offlineDone = true; liveSave(); }
     } catch (e) { $('sErr').textContent = e.message; }
   };
 };
 
-// ----- save waiting counts: pick who, then counter password -----
-function targets() {
-  const t = [];
-  profiles.forEach(p => {
-    t.push({key: 'u:' + p.id, p, kind: 'user', name: p.name, photo: p.photo, sub: 'Personal'});
-    (p.groups || []).forEach(g => t.push({key: `g:${g.id}:${p.id}`, p, kind: 'group', id: g.id, name: g.name, photo: g.photo, sub: `Group · via ${p.name}`}));
-  });
-  return t;
-}
-$('btnSave').onclick = openSave;
-function openSave() {
-  const list = targets(), w = lifetime - server.synced;
-  if (!list.length) {
-    sheet(`<h2>Who prayed?</h2><p class="note">Add the person first (name, password, photo). Then the ${w} counts can be saved to them.</p>
-      <button class="btn gold" id="aGo">Add a person</button><button class="btn" id="aNo">Cancel</button>`);
-    $('aNo').onclick = closeSheet; $('aGo').onclick = () => { closeSheet(); pendingSave = true; openAdd(); };
-    return;
-  }
-  let pick = list.find(t => t.key === lastTo[info.id]) || null;
-  sheet(`<h2>Save ${w.toLocaleString()} counts to…</h2>
-    <div class="list">${list.map((t, i) => `<button class="choice${pick === t ? ' on' : ''}" data-i="${i}"><span class="av">${avatar(t.photo, t.name)}</span><span class="sp"><b>${esc(t.name)}</b><small class="note">${esc(t.sub)}</small></span></button>`).join('')}</div>
-    <button class="note" id="aOther" style="text-align:left;padding:4px 2px">+ Someone else (add a person)</button>
-    <div id="pinBox" class="${pins[info.id] ? 'hidden' : ''}"><input id="pPin" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="counter password">
-      <label class="chk" style="margin-top:8px"><input type="checkbox" id="pRemember" checked>Remember on this phone</label></div>
-    <div class="err" id="pErr"></div>
-    <button class="btn gold" id="pGo" ${pick ? '' : 'disabled'}>Save</button><button class="btn" id="pNo">Cancel</button>`);
-  $('sheetBody').querySelectorAll('.choice').forEach(b => b.onclick = () => {
-    pick = list[+b.dataset.i];
-    $('sheetBody').querySelectorAll('.choice').forEach(x => x.classList.toggle('on', x === b));
-    $('pGo').disabled = false; $('pGo').textContent = `Save to ${pick.name}`;
-  });
-  if (pick) $('pGo').textContent = `Save to ${pick.name}`;
-  $('aOther').onclick = () => { closeSheet(); pendingSave = true; openAdd(); };
-  $('pNo').onclick = closeSheet;
-  $('pGo').onclick = async () => {
-    const pin = pins[info.id] || $('pPin').value;
-    $('pGo').disabled = true; $('pErr').textContent = '';
-    try {
-      const r = await saveTo(pick, pin);
-      if (!pins[info.id] && $('pRemember').checked) { pins[info.id] = pin; store.set('pins', pins); }
-      lastTo[info.id] = pick.key; store.set('lastTo', lastTo);
-      closeSheet(); toast(r.delta ? `+${r.delta.toLocaleString()} saved to ${r.to} 🙏` : 'Already saved');
-      await loadServer(); refreshProfile(pick.p);
-    } catch (e) {
-      if (e.status === 403 && /password/.test(e.message)) { delete pins[info.id]; store.set('pins', pins); $('pinBox').classList.remove('hidden'); }
-      $('pErr').textContent = e.message; $('pGo').disabled = false;
-    }
-  };
-}
-async function saveTo(t, pin) {
-  const c = await api('GET', 'challenge?device=' + info.id);
-  await ch.challenge.writeValue(enc.encode(c.nonce));
-  let s = {};
-  for (let i = 0; i < 12 && s.nonce !== c.nonce; i++) { await wait(120); s = JSON.parse(dec.decode(await ch.signed.readValue()) || '{}'); }
-  if (s.nonce !== c.nonce) throw new Error('Counter did not answer, try again');
-  return api('POST', 'save', {deviceId: info.id, nonce: c.nonce, lifetime: s.lifetime, sig: s.sig, pin,
-    target: t.kind === 'group' ? {kind: 'group', id: t.id} : {kind: 'user'}}, t.p.token);
-}
-
-// ----- counter settings -----
+// owner-only settings
 $('btnCSettings').onclick = () => {
-  sheet(`<h2>${esc(info.name)} <small class="note">ID ${short(info.id)}</small></h2>
-    <input id="cfName" maxlength="18" value="${esc(info.name)}" placeholder="New name">
-    <input id="cfPin" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="counter password" value="${pins[info.id] || ''}">
+  const p = active();
+  const others = profiles.filter(x => x.id !== p.id);
+  sheet(`<h2>⚙ ${esc(info.name)}</h2>
+    <input id="cfName" maxlength="18" value="${esc(info.name)}" placeholder="Counter name">
     <input id="cfNew" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="new password (optional)">
     <div class="err" id="cfErr"></div>
-    <button class="btn gold" id="cfGo">Save changes</button>
-    <button class="btn" id="cfForget">Forget password on this phone</button>
-    <p class="note">To give the counter to someone new: hold its BOOT button 5 seconds, then set it up again. Counts already saved stay saved.</p>
+    <button class="btn gold" id="cfGo">Save</button>
+    ${others.length ? `<p class="note">Give this counter to:</p><div class="list">${others.map((o, i) => `<button class="choice" data-o="${i}"><span class="av">${avatar(o.photo, o.name)}</span><b class="sp">${esc(o.name)}</b></button>`).join('')}</div>` : ''}
+    <p class="note">To reset completely: hold the counter's BOOT button 5 seconds. Saved prayers stay saved.</p>
     <button class="btn" id="cfNo">Close</button>`);
   $('cfNo').onclick = closeSheet;
-  $('cfForget').onclick = () => { delete pins[info.id]; store.set('pins', pins); closeSheet(); toast('Password forgotten on this phone'); };
+  $('sheetBody').querySelectorAll('[data-o]').forEach(b => b.onclick = async () => {
+    const o = others[+b.dataset.o];
+    try { await api('POST', 'counter/transfer', {deviceId: info.id, toToken: o.token}, p.token); closeSheet(); toast(`Now ${o.name}'s counter`); await loadServer(); }
+    catch (e) { $('cfErr').textContent = e.message; }
+  });
   $('cfGo').onclick = async () => {
-    const pin = $('cfPin').value;
     try {
-      if ($('cfNew').value) { await api('POST', 'counter/password', {deviceId: info.id, pin, newPin: $('cfNew').value}); if (pins[info.id]) { pins[info.id] = $('cfNew').value; store.set('pins', pins); } }
+      if ($('cfNew').value) { await api('POST', 'counter/password', {deviceId: info.id, newPin: $('cfNew').value}, p.token); pins[info.id] = $('cfNew').value; store.set('pins', pins); }
       if ($('cfName').value.trim() !== info.name) {
-        const r = await api('POST', 'counter/rename', {deviceId: info.id, pin: $('cfNew').value || pin, name: $('cfName').value});
-        known[info.id] = r.name; store.set('known', known);
+        const r = await api('POST', 'counter/rename', {deviceId: info.id, name: $('cfName').value}, p.token);
         await ch.claim.writeValue(enc.encode(`set|${r.name}|${r.sig}`)).catch(() => {});
       }
       closeSheet(); toast('Saved');
