@@ -1,0 +1,10 @@
+{
+  "name": "Mala Link",
+  "short_name": "Mala Link",
+  "description": "Prayer counter linked to a physical counter over Bluetooth",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0c0a09",
+  "theme_color": "#0c0a09",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}

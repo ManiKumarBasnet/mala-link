@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0a09">
+<title>Mala Link</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#0c0a09; --panel:#1c1917; --panel2:#24201d; --line:#2f2a26; --text:#fafaf9; --mute:#a8a29e;
+  --gold:#f5b942; --saffron:#ea7a2c; --ok:#22c55e; --bad:#ef4444;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:16px/1.4 "Segoe UI",system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:14px 16px 90px;display:flex;flex-direction:column;gap:14px}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+h1{font-size:22px} h2{font-size:19px}
+.note{color:var(--mute);font-size:14px}
+.err{color:var(--bad);font-size:14px;min-height:18px}
+.btn{padding:15px;border-radius:16px;border:1px solid var(--line);background:var(--panel);font-size:16px;width:100%}
+.btn.gold{background:var(--gold);color:#1c1917;border-color:var(--gold);font-weight:700;font-size:17px}
+.btn:disabled{opacity:.4}
+.btn:active:not(:disabled),.face:active,.choice:active{transform:scale(.97)}
+input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:14px;font:inherit;width:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.row{display:flex;gap:10px;align-items:center}
+.sp{flex:1}
+.av{width:44px;height:44px;border-radius:50%;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--gold);flex:none;overflow:hidden;font-size:18px}
+.av img{width:100%;height:100%;object-fit:cover}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:pulse 1.6s infinite;flex:none}
+@keyframes pulse{50%{opacity:.35}}
+/* tabs at the top (the host's badge sits bottom-right) */
+nav{position:sticky;top:0;background:rgba(12,10,9,.96);border-bottom:1px solid var(--line);display:flex;justify-content:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;z-index:4}
+nav button{flex:1;max-width:214px;padding:11px 0;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--mute);font-size:16px;font-weight:600;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+nav button span{font-size:20px;line-height:1}
+nav button.on{color:#1c1917;background:var(--gold);border-color:var(--gold)}
+/* counter tab */
+.find{align-self:center;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,#2a211a,#1c1917);border:2px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:18px;font-weight:700;margin:24px 0 6px;box-shadow:0 0 40px rgba(245,185,66,.15)}
+.find span{font-size:56px}
+.ctr{display:flex;align-items:center;gap:12px}
+.ctr .icon{width:48px;height:48px;border-radius:14px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:26px}
+.ctr b{font-size:18px;display:block}
+.ring{position:relative;aspect-ratio:1;width:82%;align-self:center}
+.ring svg{width:100%;height:100%}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.center .n{font-size:68px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.center small{color:var(--mute);font-size:14px;margin-top:6px}
+.bump{animation:bump .25s}
+@keyframes bump{40%{transform:scale(1.08)}}
+.hist{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.hist div{display:flex;justify-content:space-between;color:var(--mute)}
+.hist b{color:var(--text);font-weight:600}
+/* people tab */
+.faces{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.face{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 8px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.face .av{width:92px;height:92px;font-size:36px;border:3px solid var(--line)}
+.face.add .av{border-style:dashed;color:var(--mute);font-size:42px;font-weight:300}
+.face small{color:var(--gold);font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center}
+.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats span{color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px}
+.week{display:flex;align-items:flex-end;gap:6px;height:70px}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.week i{width:100%;border-radius:6px 6px 2px 2px;background:var(--saffron);min-height:2px}
+.week div.today i{background:var(--gold)}
+.week small{color:var(--mute);font-size:10px}
+.lbl{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.mini{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:13px}
+.item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:var(--panel2);width:100%;text-align:left}
+.item .num{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+.list{display:flex;flex-direction:column;gap:8px}
+.photoPick{align-self:center;width:120px;height:120px;border-radius:50%;border:3px dashed var(--line);background:var(--panel);display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--mute);font-size:13px;overflow:hidden}
+.photoPick img{width:100%;height:100%;object-fit:cover}
+.tabs{display:flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px}
+.tabs button{flex:1;padding:10px;border-radius:9px;color:var(--mute)}
+.tabs button.on{background:var(--panel2);color:var(--text);font-weight:600}
+/* sheets */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet>div{width:100%;max-width:460px;background:var(--panel);border-radius:22px 22px 0 0;padding:20px 16px calc(72px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:92vh;overflow:auto;animation:up .25s}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.choice{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;border:2px solid var(--line);background:var(--panel2);text-align:left;width:100%}
+.choice.on{border-color:var(--gold);background:#2a2219}
+.choice b{display:block}
+.pin{font-size:28px;letter-spacing:12px;text-align:center}
+.pin::placeholder{font-size:16px;letter-spacing:normal}
+label.chk{display:flex;gap:10px;align-items:center;color:var(--mute);font-size:15px}
+label.chk input{width:22px;height:22px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(200px);background:var(--gold);color:#1c1917;padding:12px 18px;border-radius:14px;font-weight:700;transition:transform .3s;z-index:9;max-width:90%;text-align:center}
+#toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<nav><button id="navCounter" class="on"><span>📿</span>Counter</button><button id="navPeople"><span>👤</span>People</button></nav>
+<main>
+
+<!-- ===== Counter tab ===== -->
+<section id="tCounter" class="list" style="gap:14px">
+
+  <div id="cOff" class="list" style="gap:14px">
+    <button class="find" id="btnFind"><span>📿</span>Find counter</button>
+    <p class="note" style="text-align:center">Turn on Bluetooth and Location, then tap.<br>You will see every counter nearby by its name.</p>
+    <div class="card hidden" id="knownCard"><div class="lbl">Counters used on this phone</div><div class="list" id="knownList"></div></div>
+  </div>
+
+  <div id="cOn" class="list hidden" style="gap:14px">
+    <div class="card ctr">
+      <span class="icon">📿</span>
+      <span class="sp"><b id="cName">XIAO Counter</b><span class="note" id="cId"></span></span>
+      <span class="dot"></span>
+    </div>
+
+    <div id="cNew" class="list hidden">
+      <div class="card"><h2>New counter</h2><p class="note" style="margin-top:6px"><b id="cNewCount">0</b> counts are kept safely inside it. Give it a name and a password once, then anyone can save its counts to the right person.</p></div>
+      <button class="btn gold" id="btnSetup">Set up this counter</button>
+    </div>
+
+    <div id="cReady" class="list hidden" style="gap:14px">
+      <div class="ring">
+        <svg viewBox="0 0 300 300" id="beads"></svg>
+        <div class="center"><div class="n" id="waiting">0</div><small>counts waiting to be saved</small></div>
+      </div>
+      <button class="btn gold" id="btnSave" disabled>Save counts</button>
+      <div class="card"><div class="lbl"><span>Saved from this counter</span><span id="cTotal"></span></div><div class="hist" id="hist"></div></div>
+      <div class="row"><button class="btn" id="btnCSettings">⚙ Counter settings</button><button class="btn" id="btnDisc">Disconnect</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== People tab ===== -->
+<section id="tPeople" class="list hidden" style="gap:14px">
+  <h2>People on this phone</h2>
+  <div class="faces" id="faces"></div>
+  <p class="note" style="text-align:center">Tap a photo to see that person's prayers.</p>
+</section>
+
+<!-- person page -->
+<section id="tPerson" class="list hidden" style="gap:14px">
+  <div class="row"><button class="mini" id="btnBack">← People</button></div>
+  <div class="row"><span class="av" id="pAv" style="width:64px;height:64px;font-size:26px"></span><h1 id="pName"></h1></div>
+  <div class="stats"><div><b id="pToday">0</b><span>Today</span></div><div><b id="pTotal">0</b><span>Total</span></div><div><b id="pMalas">0</b><span>Malas</span></div><div><b id="pStreak">0</b><span>Days</span></div></div>
+  <div class="card"><div class="lbl"><span>Last 7 days</span><span id="pWeekSum"></span></div><div class="week" id="pWeek"></div></div>
+  <div class="card"><div class="lbl"><span>Groups</span><span class="row"><button class="mini" id="btnNewGroup">+ New</button><button class="mini" id="btnJoin">Join</button></span></div><div class="list" id="pGroups"></div></div>
+  <div class="row"><button class="btn" id="btnPhoto">📷 Photo</button><button class="btn" id="btnRemove">Remove from phone</button></div>
+</section>
+
+<!-- add person -->
+<section id="tAdd" class="list hidden" style="gap:12px">
+  <div class="row"><button class="mini" id="btnAddBack">← Back</button></div>
+  <h1>Add a person</h1>
+  <div class="tabs"><button id="tabNew" class="on">New</button><button id="tabOld">Has an account</button></div>
+  <button class="photoPick" id="photoPick"><span style="font-size:32px">📷</span>Add photo</button>
+  <input id="fName" placeholder="Name (e.g. Aum Pema, Paro)" autocomplete="username">
+  <input id="fPass" type="password" placeholder="Password (4 or more)" autocomplete="current-password">
+  <div class="err" id="addErr"></div>
+  <button class="btn gold" id="btnAddGo">Create</button>
+</section>
+</main>
+
+<div class="sheet hidden" id="sheet"><div id="sheetBody"></div></div>
+<input type="file" id="photoFile" accept="image/*" class="hidden">
+<div id="toast"></div>
+
+<script>
+const API = 'https://mala-link-mani.netlify.app/api/';  // server on Netlify, app on GitHub Pages (no host badge)
+const SVC = '6e9a0001-6b1e-4c43-9a5f-70726179c0de';
+const U = n => `6e9a000${n}-6b1e-4c43-9a5f-70726179c0de`;
+const CH = {count: U(2), info: U(4), secret: U(5), challenge: U(6), signed: U(7), claim: U(8)};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------- saved on this phone ----------
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('ml.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('ml.' + k, JSON.stringify(v)); } catch {} },
+};
+let profiles = store.get('profiles', []);   // [{id, name, photo, token, total, groups:[{id,name,photo}]}]
+const saveProfiles = () => store.set('profiles', profiles);
+const pins = store.get('pins', {});         // counter id -> remembered password
+const lastTo = store.get('lastTo', {});     // counter id -> last target key
+const known = store.get('known', {});       // counter id -> name
+
+async function api(method, path, body, token) {
+  const r = await fetch(API + path, {method, headers: {'content-type': 'application/json', ...(token ? {authorization: 'Bearer ' + token} : {})}, body: body ? JSON.stringify(body) : undefined});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || 'No internet? Try again'), {status: r.status});
+  return data;
+}
+const avatar = (photo, name) => photo ? `<img src="${photo}" alt="">` : esc((name || '?').trim().charAt(0).toUpperCase());
+const dayKey = (d = new Date()) => d.toLocaleDateString('en-CA', {timeZone: 'Asia/Thimphu'});
+
+// ---------- navigation: two tabs + person/add pages ----------
+function go(view) {
+  ['tCounter', 'tPeople', 'tPerson', 'tAdd'].forEach(v => $(v).classList.toggle('hidden', v !== view));
+  $('navCounter').classList.toggle('on', view === 'tCounter');
+  $('navPeople').classList.toggle('on', view !== 'tCounter');
+  if (view === 'tPeople') renderPeople();
+  window.scrollTo(0, 0);
+}
+$('navCounter').onclick = () => go('tCounter');
+$('navPeople').onclick = () => go('tPeople');
+
+// ---------- People ----------
+async function refreshProfile(p) {
+  try {
+    const r = await api('GET', 'me', null, p.token);
+    Object.assign(p, {name: r.user.name, photo: r.user.photo, total: r.user.total, days: r.user.days, groups: r.groups});
+    saveProfiles();
+  } catch (e) { if (e.status === 401) p.expired = true; }
+  return p;
+}
+function renderPeople() {
+  $('faces').innerHTML = profiles.map((p, i) =>
+    `<button class="face" data-i="${i}"><span class="av">${avatar(p.photo, p.name)}</span><b>${esc(p.name)}</b><small>${(p.total || 0).toLocaleString()}</small></button>`).join('') +
+    `<button class="face add" id="faceAdd"><span class="av">+</span><b>Add person</b><small>&nbsp;</small></button>`;
+  $('faces').querySelectorAll('[data-i]').forEach(b => b.onclick = () => openPerson(profiles[+b.dataset.i]));
+  $('faceAdd').onclick = openAdd;
+  profiles.forEach(p => refreshProfile(p).then(() => { if (!$('tPeople').classList.contains('hidden')) { /* update numbers quietly */
+    const el = $('faces').querySelector(`[data-i="${profiles.indexOf(p)}"] small`); if (el) el.textContent = (p.total || 0).toLocaleString(); } }));
+}
+
+let person = null;
+async function openPerson(p) {
+  person = p; go('tPerson'); drawPerson();
+  await refreshProfile(p);
+  if (p.expired) { toast('Please add this person again (log in)'); return; }
+  drawPerson();
+}
+function drawPerson() {
+  const p = person, days = p.days || {};
+  $('pAv').innerHTML = avatar(p.photo, p.name); $('pName').textContent = p.name;
+  $('pToday').textContent = (days[dayKey()] || 0).toLocaleString(); $('pTotal').textContent = (p.total || 0).toLocaleString();
+  $('pMalas').textContent = Math.floor((p.total || 0) / 108).toLocaleString();
+  let n = 0; const d = new Date(); if (!days[dayKey(d)]) d.setDate(d.getDate() - 1);
+  while (days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+  $('pStreak').textContent = n;
+  const wk = [...Array(7)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() - 6 + i); return x; });
+  const vals = wk.map(x => days[dayKey(x)] || 0), max = Math.max(1, ...vals);
+  $('pWeek').innerHTML = wk.map((x, i) => `<div class="${i === 6 ? 'today' : ''}"><i style="height:${vals[i] / max * 100}%"></i><small>${'SMTWTFS'[x.getDay()]}</small></div>`).join('');
+  $('pWeekSum').textContent = vals.reduce((a, b) => a + b, 0).toLocaleString() + ' this week';
+  $('pGroups').innerHTML = (p.groups || []).length ? p.groups.map(g =>
+    `<button class="item" data-g="${g.id}"><span class="av">${avatar(g.photo, g.name)}</span><span class="sp"><b>${esc(g.name)}</b><br><small class="note">code ${g.code} · ${g.members.length} people</small></span><span class="num">${(g.total || 0).toLocaleString()}</span></button>`).join('')
+    : '<p class="note">A family or lhakhang can share a total. Create one or join with a code.</p>';
+  $('pGroups').querySelectorAll('[data-g]').forEach(b => b.onclick = () => openGroup(b.dataset.g));
+}
+$('btnBack').onclick = () => go('tPeople');
+$('btnRemove').onclick = () => {
+  sheet(`<h2>Remove ${esc(person.name)} from this phone?</h2><p class="note">The account and prayers stay safe. Add again any time with name and password.</p>
+    <button class="btn gold" id="sYes">Remove from this phone</button><button class="btn" id="sNo">Cancel</button>`);
+  $('sYes').onclick = () => { profiles = profiles.filter(x => x !== person); saveProfiles(); closeSheet(); go('tPeople'); };
+  $('sNo').onclick = closeSheet;
+};
+$('btnPhoto').onclick = () => { photoFor = 'person'; $('photoFile').click(); };
+$('btnNewGroup').onclick = () => {
+  sheet(`<h2>New group</h2><p class="note">For a family or lhakhang. Others join with the code.</p><input id="gName" placeholder="Group name (e.g. Paro Lhakhang)"><div class="err" id="gErr"></div>
+    <button class="btn gold" id="gGo">Create group</button><button class="btn" id="gNo">Cancel</button>`);
+  $('gNo').onclick = closeSheet;
+  $('gGo').onclick = async () => {
+    try { const r = await api('POST', 'groups', {name: $('gName').value}, person.token); closeSheet(); await openPerson(person); toast(`Group code ${r.group.code}`); }
+    catch (e) { $('gErr').textContent = e.message; }
+  };
+};
+$('btnJoin').onclick = () => {
+  sheet(`<h2>Join a group</h2><input id="jCode" inputmode="numeric" placeholder="6-digit code"><div class="err" id="jErr"></div>
+    <button class="btn gold" id="jGo">Join</button><button class="btn" id="jNo">Cancel</button>`);
+  $('jNo').onclick = closeSheet;
+  $('jGo').onclick = async () => {
+    try { await api('POST', 'groups/join', {code: $('jCode').value}, person.token); closeSheet(); await openPerson(person); toast('Joined'); }
+    catch (e) { $('jErr').textContent = e.message; }
+  };
+};
+async function openGroup(gid) {
+  try {
+    const r = await api('GET', 'group?id=' + gid, null, person.token);
+    sheet(`<h2>${esc(r.group.name)}</h2><p class="note">Join code <b style="color:var(--gold);font-size:20px">${r.group.code}</b> · total ${(r.group.total || 0).toLocaleString()}</p>
+      <div class="list">${r.members.map(m => `<div class="item"><span class="av">${avatar(m.photo, m.name)}</span><b class="sp">${esc(m.name)}</b><span class="num">${(m.total || 0).toLocaleString()}</span></div>`).join('')}</div>
+      <button class="btn" id="gClose">Close</button>`);
+    $('gClose').onclick = closeSheet;
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- add person ----------
+let addMode = 'new', pickedPhoto = '', photoFor = 'add';
+function openAdd() {
+  pickedPhoto = ''; $('fName').value = ''; $('fPass').value = ''; $('addErr').textContent = '';
+  $('photoPick').innerHTML = '<span style="font-size:32px">📷</span>Add photo';
+  setAddMode('new'); go('tAdd');
+}
+function setAddMode(m) {
+  addMode = m;
+  $('tabNew').classList.toggle('on', m === 'new'); $('tabOld').classList.toggle('on', m === 'old');
+  $('photoPick').classList.toggle('hidden', m === 'old');
+  $('btnAddGo').textContent = m === 'new' ? 'Create' : 'Log in';
+}
+$('tabNew').onclick = () => setAddMode('new');
+$('tabOld').onclick = () => setAddMode('old');
+$('btnAddBack').onclick = () => go('tPeople');
+$('photoPick').onclick = () => { photoFor = 'add'; $('photoFile').click(); };
+$('photoFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const photo = await shrinkPhoto(f);
+  if (photoFor === 'add') { pickedPhoto = photo; $('photoPick').innerHTML = `<img src="${photo}" alt="">`; return; }
+  try { await api('POST', 'photo', {photo}, person.token); person.photo = photo; saveProfiles(); drawPerson(); toast('Photo updated'); }
+  catch (err) { toast(err.message); }
+};
+$('btnAddGo').onclick = async () => {
+  $('addErr').textContent = '';
+  const name = $('fName').value.trim(), password = $('fPass').value;
+  try {
+    const r = addMode === 'new' ? await api('POST', 'register', {name, password, photo: pickedPhoto}) : await api('POST', 'login', {name, password});
+    const p = {id: r.user.id, name: r.user.name, photo: r.user.photo, token: r.token, total: r.user.total};
+    profiles = profiles.filter(x => x.id !== p.id).concat(p); saveProfiles();
+    toast(`${p.name} added to this phone`);
+    if (pendingSave) { pendingSave = false; go('tCounter'); openSave(); } else openPerson(p);
+  } catch (e) { $('addErr').textContent = e.message; }
+};
+function shrinkPhoto(file) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.width, img.height), c = document.createElement('canvas');
+      c.width = c.height = 192;
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 192, 192);
+      res(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// ---------- Counter (Bluetooth) ----------
+let device = null, ch = null, info = null, lifetime = 0, server = null, wantOn = false, pendingSave = false;
+const NS = 'http://www.w3.org/2000/svg', beadEls = [];
+(() => {
+  for (let i = 0; i < 108; i++) {
+    const a = (i / 108) * Math.PI * 2 - Math.PI / 2, c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', 150 + 132 * Math.cos(a)); c.setAttribute('cy', 150 + 132 * Math.sin(a)); c.setAttribute('r', 3.3); c.setAttribute('fill', '#2f2a26');
+    $('beads').appendChild(c); beadEls.push(c);
+  }
+  const g = document.createElementNS(NS, 'circle');
+  g.setAttribute('cx', 150); g.setAttribute('cy', 6); g.setAttribute('r', 8); g.setAttribute('fill', '#ea7a2c'); $('beads').appendChild(g);
+})();
+const short = id => (id || '').slice(-4);
+
+function renderKnown() {
+  const ids = Object.keys(known);
+  $('knownCard').classList.toggle('hidden', !ids.length);
+  $('knownList').innerHTML = ids.map(i => `<div class="item"><span>📿</span><b class="sp">${esc(known[i])}</b><span class="note">${short(i)}</span></div>`).join('');
+}
+
+function drawCounter(bump) {
+  const on = !!(device?.gatt.connected && info);
+  $('cOff').classList.toggle('hidden', on); $('cOn').classList.toggle('hidden', !on);
+  if (!on) { renderKnown(); return; }
+  $('cName').textContent = info.name || 'XIAO Counter';
+  $('cId').textContent = `ID ${short(info.id)}`;
+  const setUp = !!(info.owner && server?.known);
+  $('cNew').classList.toggle('hidden', setUp); $('cReady').classList.toggle('hidden', !setUp);
+  $('cNewCount').textContent = (lifetime - (server?.synced || 0)).toLocaleString();
+  if (!setUp) return;
+  const w = Math.max(0, lifetime - server.synced), pos = w % 108;
+  $('waiting').textContent = w.toLocaleString();
+  beadEls.forEach((c, i) => { c.setAttribute('fill', (w >= 108 || i < pos) ? '#f5b942' : '#2f2a26'); c.setAttribute('r', i === pos - 1 ? 5.5 : 3.3); });
+  $('btnSave').disabled = !w;
+  $('btnSave').textContent = w ? `Save ${w.toLocaleString()} counts →` : 'All counts saved ✓';
+  $('cTotal').textContent = (server.total || 0).toLocaleString();
+  $('hist').innerHTML = (server.history || []).slice(0, 4).map(h =>
+    `<div><span><b>+${h.delta}</b> to ${esc(h.to)}${h.by && h.by !== h.to ? ` <small>(by ${esc(h.by)})</small>` : ''}</span><span>${new Date(h.at).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span></div>`).join('') || '<div>Nothing saved yet</div>';
+  if (bump) { const n = $('waiting'); n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); }
+}
+
+$('btnFind').onclick = async () => {
+  if (!navigator.bluetooth) return info2('Bluetooth not available here', 'Use Chrome on an Android phone (Bluetooth and Location on), or Chrome on a computer. iPhone: use the Bluefy browser.');
+  try {
+    device = await navigator.bluetooth.requestDevice({filters: [{services: [SVC]}], optionalServices: [SVC]});
+    device.addEventListener('gattserverdisconnected', onLost);
+    wantOn = true; await connect();
+  } catch (e) { if (e.name !== 'NotFoundError') toast(e.message); }
+};
+$('btnDisc').onclick = () => { wantOn = false; device?.gatt.disconnect(); drawCounter(); };
+
+async function connect() {
+  $('btnFind').innerHTML = '<span>⏳</span>Connecting…';
+  try {
+    const svc = await (await device.gatt.connect()).getPrimaryService(SVC);
+    ch = {};
+    for (const [k, uuid] of Object.entries(CH)) ch[k] = await svc.getCharacteristic(uuid).catch(() => null);
+    if (!ch.info) throw new Error('Counter firmware is too old');
+    info = JSON.parse(dec.decode(await ch.info.readValue()));
+    lifetime = info.lifetime;
+    known[info.id] = info.name; store.set('known', known);
+    ch.count.addEventListener('characteristicvaluechanged', e => {
+      lifetime = e.target.value.getUint32(0, true); drawCounter(true);
+      navigator.vibrate?.(8);
+    });
+    await ch.count.startNotifications();
+    await loadServer();
+  } finally { $('btnFind').innerHTML = '<span>📿</span>Find counter'; }
+}
+async function loadServer() {
+  try { server = await api('GET', 'counter?id=' + info.id); } catch { server = server || {known: !!info.owner, synced: 0, total: 0, history: []}; }
+  drawCounter();
+}
+async function onLost() {
+  drawCounter();
+  for (let i = 0; wantOn && i < 12; i++) {      // counter restarts after a rename; come back
+    await wait(1500);
+    try { await connect(); return; } catch {}
+  }
+}
+async function autoConnect() {
+  if (!navigator.bluetooth?.getDevices) return;
+  try {
+    const list = await navigator.bluetooth.getDevices();
+    if (list.length !== 1) return;              // several counters known: let the person pick
+    device = list[0]; device.addEventListener('gattserverdisconnected', onLost); wantOn = true;
+    for (let i = 0; i < 8 && wantOn; i++) { try { await connect(); return; } catch { await wait(2000); } }
+  } catch {}
+}
+
+// ----- first setup: name + password -----
+$('btnSetup').onclick = () => {
+  sheet(`<h2>Set up this counter</h2>
+    <input id="sName" maxlength="18" value="${esc(info.name || 'XIAO Counter')}" placeholder="Counter name">
+    <input id="sPin" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="password">
+    <input id="sPin2" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="again">
+    <p class="note">4 to 8 digits. Anyone who saves this counter's prayers needs it.</p>
+    <div class="err" id="sErr"></div><button class="btn gold" id="sGo">Save</button><button class="btn" id="sNo">Cancel</button>`);
+  $('sNo').onclick = closeSheet;
+  $('sGo').onclick = async () => {
+    const pin = $('sPin').value;
+    if (pin !== $('sPin2').value) return $('sErr').textContent = 'The two passwords are different';
+    try {
+      const secret = dec.decode(await ch.secret.readValue());
+      const r = await api('POST', 'counter/setup', {deviceId: info.id, secret, name: $('sName').value, pin});
+      pins[info.id] = pin; store.set('pins', pins);
+      closeSheet(); toast(`"${r.name}" is ready`);
+      await ch.claim.writeValue(enc.encode(`set|${r.name}|${r.sig}`)).catch(() => {});  // counter restarts if renamed
+      await wait(800);
+      if (device.gatt.connected) { info = JSON.parse(dec.decode(await ch.info.readValue())); await loadServer(); }
+    } catch (e) { $('sErr').textContent = e.message; }
+  };
+};
+
+// ----- save waiting counts: pick who, then counter password -----
+function targets() {
+  const t = [];
+  profiles.forEach(p => {
+    t.push({key: 'u:' + p.id, p, kind: 'user', name: p.name, photo: p.photo, sub: 'Personal'});
+    (p.groups || []).forEach(g => t.push({key: `g:${g.id}:${p.id}`, p, kind: 'group', id: g.id, name: g.name, photo: g.photo, sub: `Group · via ${p.name}`}));
+  });
+  return t;
+}
+$('btnSave').onclick = openSave;
+function openSave() {
+  const list = targets(), w = lifetime - server.synced;
+  if (!list.length) {
+    sheet(`<h2>Who prayed?</h2><p class="note">Add the person first (name, password, photo). Then the ${w} counts can be saved to them.</p>
+      <button class="btn gold" id="aGo">Add a person</button><button class="btn" id="aNo">Cancel</button>`);
+    $('aNo').onclick = closeSheet; $('aGo').onclick = () => { closeSheet(); pendingSave = true; openAdd(); };
+    return;
+  }
+  let pick = list.find(t => t.key === lastTo[info.id]) || null;
+  sheet(`<h2>Save ${w.toLocaleString()} counts to…</h2>
+    <div class="list">${list.map((t, i) => `<button class="choice${pick === t ? ' on' : ''}" data-i="${i}"><span class="av">${avatar(t.photo, t.name)}</span><span class="sp"><b>${esc(t.name)}</b><small class="note">${esc(t.sub)}</small></span></button>`).join('')}</div>
+    <button class="note" id="aOther" style="text-align:left;padding:4px 2px">+ Someone else (add a person)</button>
+    <div id="pinBox" class="${pins[info.id] ? 'hidden' : ''}"><input id="pPin" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="counter password">
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="pRemember" checked>Remember on this phone</label></div>
+    <div class="err" id="pErr"></div>
+    <button class="btn gold" id="pGo" ${pick ? '' : 'disabled'}>Save</button><button class="btn" id="pNo">Cancel</button>`);
+  $('sheetBody').querySelectorAll('.choice').forEach(b => b.onclick = () => {
+    pick = list[+b.dataset.i];
+    $('sheetBody').querySelectorAll('.choice').forEach(x => x.classList.toggle('on', x === b));
+    $('pGo').disabled = false; $('pGo').textContent = `Save to ${pick.name}`;
+  });
+  if (pick) $('pGo').textContent = `Save to ${pick.name}`;
+  $('aOther').onclick = () => { closeSheet(); pendingSave = true; openAdd(); };
+  $('pNo').onclick = closeSheet;
+  $('pGo').onclick = async () => {
+    const pin = pins[info.id] || $('pPin').value;
+    $('pGo').disabled = true; $('pErr').textContent = '';
+    try {
+      const r = await saveTo(pick, pin);
+      if (!pins[info.id] && $('pRemember').checked) { pins[info.id] = pin; store.set('pins', pins); }
+      lastTo[info.id] = pick.key; store.set('lastTo', lastTo);
+      closeSheet(); toast(r.delta ? `+${r.delta.toLocaleString()} saved to ${r.to} 🙏` : 'Already saved');
+      await loadServer(); refreshProfile(pick.p);
+    } catch (e) {
+      if (e.status === 403 && /password/.test(e.message)) { delete pins[info.id]; store.set('pins', pins); $('pinBox').classList.remove('hidden'); }
+      $('pErr').textContent = e.message; $('pGo').disabled = false;
+    }
+  };
+}
+async function saveTo(t, pin) {
+  const c = await api('GET', 'challenge?device=' + info.id);
+  await ch.challenge.writeValue(enc.encode(c.nonce));
+  let s = {};
+  for (let i = 0; i < 12 && s.nonce !== c.nonce; i++) { await wait(120); s = JSON.parse(dec.decode(await ch.signed.readValue()) || '{}'); }
+  if (s.nonce !== c.nonce) throw new Error('Counter did not answer, try again');
+  return api('POST', 'save', {deviceId: info.id, nonce: c.nonce, lifetime: s.lifetime, sig: s.sig, pin,
+    target: t.kind === 'group' ? {kind: 'group', id: t.id} : {kind: 'user'}}, t.p.token);
+}
+
+// ----- counter settings -----
+$('btnCSettings').onclick = () => {
+  sheet(`<h2>${esc(info.name)} <small class="note">ID ${short(info.id)}</small></h2>
+    <input id="cfName" maxlength="18" value="${esc(info.name)}" placeholder="New name">
+    <input id="cfPin" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="counter password" value="${pins[info.id] || ''}">
+    <input id="cfNew" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="new password (optional)">
+    <div class="err" id="cfErr"></div>
+    <button class="btn gold" id="cfGo">Save changes</button>
+    <button class="btn" id="cfForget">Forget password on this phone</button>
+    <p class="note">To give the counter to someone new: hold its BOOT button 5 seconds, then set it up again. Counts already saved stay saved.</p>
+    <button class="btn" id="cfNo">Close</button>`);
+  $('cfNo').onclick = closeSheet;
+  $('cfForget').onclick = () => { delete pins[info.id]; store.set('pins', pins); closeSheet(); toast('Password forgotten on this phone'); };
+  $('cfGo').onclick = async () => {
+    const pin = $('cfPin').value;
+    try {
+      if ($('cfNew').value) { await api('POST', 'counter/password', {deviceId: info.id, pin, newPin: $('cfNew').value}); if (pins[info.id]) { pins[info.id] = $('cfNew').value; store.set('pins', pins); } }
+      if ($('cfName').value.trim() !== info.name) {
+        const r = await api('POST', 'counter/rename', {deviceId: info.id, pin: $('cfNew').value || pin, name: $('cfName').value});
+        known[info.id] = r.name; store.set('known', known);
+        await ch.claim.writeValue(enc.encode(`set|${r.name}|${r.sig}`)).catch(() => {});
+      }
+      closeSheet(); toast('Saved');
+    } catch (e) { $('cfErr').textContent = e.message; }
+  };
+};
+
+// ---------- sheet + toast ----------
+function sheet(html) { $('sheetBody').innerHTML = html; $('sheet').classList.remove('hidden'); }
+function closeSheet() { $('sheet').classList.add('hidden'); }
+function info2(title, text) { sheet(`<h2>${esc(title)}</h2><p class="note">${esc(text)}</p><button class="btn" id="iOk">OK</button>`); $('iOk').onclick = closeSheet; }
+$('sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
+let toastT;
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 2800); }
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// old app versions kept profiles under the same key; nothing else to migrate
+drawCounter();
+autoConnect();
+</script>
+</body>
+</html>
